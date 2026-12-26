@@ -1,0 +1,57 @@
+[Unit]
+Description=Network statistics collection daemon
+Documentation=file:/usr/share/doc/netstatsd/README.md
+# No dependency on the network being up: interfaces may appear at any time.
+
+[Service]
+Type=simple
+ExecStart=/usr/sbin/netstatsd
+Restart=on-failure
+RestartSec=5
+# Invalid configuration: restarting does not help.
+RestartPreventExitStatus=2
+
+# Reading statistics needs no privileges and no capabilities.
+DynamicUser=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+NoNewPrivileges=yes
+
+RuntimeDirectory=netstatsd
+RuntimeDirectoryMode=0750
+RuntimeDirectoryPreserve=restart
+StateDirectory=netstatsd
+StateDirectoryMode=0750
+
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectClock=yes
+ProtectControlGroups=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RemoveIPC=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+# rtnetlink, and a local socket as the handle for the ethtool ioctl. Do not add
+# PrivateNetwork=, it would hide the interfaces.
+RestrictAddressFamilies=AF_NETLINK AF_UNIX
+IPAddressDeny=any
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+SystemCallErrorNumber=EPERM
+
+Nice=5
+MemoryMax=32M
+TasksMax=4
+UMask=0027
+
+[Install]
+WantedBy=multi-user.target
