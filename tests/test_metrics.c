@@ -124,6 +124,52 @@ static void hardware_metrics(void)
 	done(&g);
 }
 
+static void ocelot_metrics(void)
+{
+	static const struct item items[] = {
+		{ "rx_packets", 77 }, { "rx_bytes", 7777 },
+		{ "rx_octets", 200000 }, { "rx_unicast", 600 },
+		{ "rx_broadcast", 300 }, { "rx_multicast", 100 },
+		{ "rx_shorts", 1 }, { "rx_fragments", 2 }, { "rx_jabbers", 3 },
+		{ "rx_longs", 4 }, { "rx_crc_align_errs", 10 },
+		{ "rx_sym_errs", 500 },
+		{ "rx_frames_below_65_octets", 100 },
+		{ "rx_frames_65_to_127_octets", 300 },
+		{ "rx_frames_128_to_255_octets", 0 },
+		{ "rx_frames_256_to_511_octets", 0 },
+		{ "rx_frames_512_to_1023_octets", 0 },
+		{ "rx_frames_1024_to_1526_octets", 400 },
+		{ "rx_frames_over_1526_octets", 200 },
+		{ "tx_octets", 64000 }, { "tx_unicast", 700 },
+		{ "tx_broadcast", 200 }, { "tx_multicast", 100 },
+		/* must not leak into the RX histogram */
+		{ "tx_frames_below_65_octets", 1000 },
+		{ "tx_drops", 5 }, { "tx_aged", 1 },
+		{ "drop_local", 1000 }, { "rx_red_prio_0", 1000 },
+		{ "drop_tail", 2 }, { "drop_yellow_prio_3", 4 },
+		{ "drop_green_prio_7", 8 },
+	};
+	struct ns_group g = make(items, N(items), true);
+	struct ns_metrics m;
+
+	CHECK(g.schema.profile != NULL);
+	ns_metrics_compute(&g, 100, &m);
+	EXPECT(NS_M_RX_BPS, 800000);
+	EXPECT(NS_M_TX_BPS, 256000);
+	EXPECT(NS_M_RX_PPS, 500);
+	EXPECT(NS_M_TX_PPS, 500);
+	EXPECT(NS_M_RX_BROADCAST_RATIO, 0.3);
+	EXPECT(NS_M_TX_BROADCAST_RATIO, 0.2);
+	EXPECT(NS_M_RX_MULTICAST_RATIO, 0.1);
+	EXPECT(NS_M_RX_ERRORS_PER_S, 10);
+	CHECK(!m.valid[NS_M_TX_ERRORS_PER_S]);
+	EXPECT(NS_M_RX_DISCARDS_PER_S, 7);
+	EXPECT(NS_M_TX_DISCARDS_PER_S, 3);
+	EXPECT(NS_M_FRAMES_64_RATIO, 0.1);
+	EXPECT(NS_M_FRAMES_1024_MAX_RATIO, 0.6);
+	done(&g);
+}
+
 static void one_invalid_input(void)
 {
 	struct ns_group g = make(hw, N(hw), true);
@@ -179,6 +225,7 @@ int main(void)
 {
 	RUN(standard_metrics);
 	RUN(hardware_metrics);
+	RUN(ocelot_metrics);
 	RUN(one_invalid_input);
 	RUN(division_by_zero);
 	RUN(names_complete);

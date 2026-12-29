@@ -51,6 +51,8 @@ add_library(netstatsd_core STATIC
   src/output/jsonl.c
   src/output/stdout.c
   src/profiles/mv88e6xxx.c
+  src/profiles/ocelot.c
+  src/profiles/sparx5.c
   src/profiles/standard.c
   src/util/logging.c
   src/util/time.c)

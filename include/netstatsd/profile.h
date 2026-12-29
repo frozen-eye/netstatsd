@@ -8,6 +8,11 @@ struct ns_profile {
 	bool (*match)(const char *driver, const struct ns_schema *schema);
 	const struct ns_counter_desc *desc;
 	size_t n_desc;
+	/*
+	 * The driver feeds the standard counters from port hardware, and the
+	 * extended ones do not suffice for metrics: derive them from the former.
+	 */
+	bool standard_metrics;
 };
 
 /* struct rtnl_link_stats64, in member order */

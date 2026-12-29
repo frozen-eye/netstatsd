@@ -1,8 +1,9 @@
 # Hardware validation
 
 **Status: not performed.** The procedure below has not been executed on physical
-switch hardware. Everything stated about the mv88e6xxx driver elsewhere is
-derived from its source code. Record results in the table at the end.
+switch hardware. Everything stated about the mv88e6xxx, ocelot and sparx5
+drivers elsewhere is derived from their source code. Record results in the table
+at the end.
 
 ## Reference platform
 
@@ -44,6 +45,17 @@ for example 100000 frames of 512 octets:
 - [ ] Broadcast and multicast frames are counted in their classes.
 - [ ] Oversized frames, and frames with a bad FCS if the generator can send
       them, increase exactly one error class each. Note `in_rx_error`.
+
+For the profile ocelot, use `rx_unicast` and `rx_octets` instead, and also:
+
+- [ ] Determine whether `rx_octets` includes the FCS and bad frames.
+- [ ] A frame with a bad FCS increases `rx_crc_align_errs`, but neither
+      `rx_unicast` nor another error class.
+- [ ] Congestion increases either `drop_tail` or a `drop_*_prio_*` counter, not
+      both.
+
+For the profile sparx5, use the standard counters: `standard.rx_packets` must
+increase by the number of frames forwarded in hardware.
 
 ## 3. Rates
 

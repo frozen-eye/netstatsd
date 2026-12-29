@@ -6,6 +6,8 @@
 
 static const struct ns_profile *const profiles[] = {
 	&ns_profile_mv88e6xxx,
+	&ns_profile_ocelot,
+	&ns_profile_sparx5,
 };
 
 bool ns_schema_has(const struct ns_schema *schema, const char *name)

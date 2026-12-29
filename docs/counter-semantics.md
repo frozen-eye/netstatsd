@@ -20,6 +20,8 @@ between ports in hardware depends on the driver. In mainline, mv88e6xxx does not
 implement the respective callback, so that `rx_bytes` and friends cover **only
 frames exchanged with the host CPU**. The metrics of such ports must come from
 extended counters. Without a matching profile, `metrics_scope` is `host_path`.
+The Ocelot and SparX-5 drivers do feed the standard counters from hardware, but
+from a cache refreshed every 2 s and 1 s respectively.
 
 ## Processing rules
 
@@ -60,29 +62,31 @@ counter exceeds its previous value within one interval.
 
 ## Metric inputs
 
-| Input | Standard | Profile mv88e6xxx |
-| --- | --- | --- |
-| rx_octets | `rx_bytes` (usually without FCS) | `in_good_octets` (with FCS) |
-| tx_octets | `tx_bytes` (usually without FCS) | `out_octets` (with FCS) |
-| rx_frames | `rx_packets` | `in_unicast + in_broadcasts + in_multicasts` |
-| tx_frames | `tx_packets` | `out_unicast + out_broadcasts + out_multicasts` |
-| rx_broadcast | - | `in_broadcasts` |
-| tx_broadcast | - | `out_broadcasts` |
-| rx_multicast | `multicast` | `in_multicasts` |
-| tx_multicast | - | `out_multicasts` |
-| rx_errors | `rx_errors` | `in_undersize + in_fragments + in_oversize + in_jabber + in_fcs_error` |
-| tx_errors | `tx_errors` | `out_fcs_error` |
-| rx_discards | `rx_dropped` | `sw_in_discards` |
-| tx_discards | `tx_dropped` | - |
-| hist_* | - | `hist_*` |
+| Input | Standard | Profile mv88e6xxx | Profile ocelot |
+| --- | --- | --- | --- |
+| rx_octets | `rx_bytes` (usually without FCS) | `in_good_octets` (with FCS) | `rx_octets` |
+| tx_octets | `tx_bytes` (usually without FCS) | `out_octets` (with FCS) | `tx_octets` |
+| rx_frames | `rx_packets` | `in_unicast + in_broadcasts + in_multicasts` | `rx_unicast + rx_broadcast + rx_multicast` |
+| tx_frames | `tx_packets` | `out_unicast + out_broadcasts + out_multicasts` | `tx_unicast + tx_broadcast + tx_multicast` |
+| rx_broadcast | - | `in_broadcasts` | `rx_broadcast` |
+| tx_broadcast | - | `out_broadcasts` | `tx_broadcast` |
+| rx_multicast | `multicast` | `in_multicasts` | `rx_multicast` |
+| tx_multicast | - | `out_multicasts` | `tx_multicast` |
+| rx_errors | `rx_errors` | `in_undersize + in_fragments + in_oversize + in_jabber + in_fcs_error` | `rx_shorts + rx_fragments + rx_longs + rx_jabbers + rx_crc_align_errs` |
+| tx_errors | `tx_errors` | `out_fcs_error` | - |
+| rx_discards | `rx_dropped` | `sw_in_discards` | `drop_tail + drop_yellow_prio_* + drop_green_prio_*` |
+| tx_discards | `tx_dropped` | - | `tx_drops + tx_aged` |
+| hist_* | - | `hist_*` | `rx_frames_*_octets` |
 
-The five mv88e6xxx error classes are mutually exclusive by their RMON
-definition (RFC 2819). Whether `in_rx_error` overlaps with them is not
-established, so it is not included. Values of different sources, and in
+The profile sparx5 uses the standard column.
+
+The five error classes of mv88e6xxx and ocelot are mutually exclusive by their
+RMON definition (RFC 2819). Whether `in_rx_error` or `rx_sym_errs` overlap with
+them is not established, so they are not included. Values of different sources, and in
 particular octets with and without FCS, should not be compared directly.
 
 An interface has one source for all metrics: the extended counters if a profile
-matches, otherwise the standard ones. It does not change when a backend fails
+other than sparx5 matches, otherwise the standard ones. It does not change when a backend fails
 temporarily.
 
 ## Formulas
@@ -135,5 +139,43 @@ counters:
 A failed register read appears as 2^64 - 1 or as zero, a failed snapshot as zero
 in all hardware counters; the ioctl succeeds in each case. The rules above
 handle these.
+
+## Profile ocelot
+
+For VSC7511 to VSC7514. Selected when the driver is `ocelot-switch` (VSC7514,
+switchdev) or `dsa` (VSC7512) and the characteristic statistic names are
+present. Other switches served by the same kernel code match as well. Names and
+semantics were taken from `drivers/net/ethernet/mscc/ocelot_stats.c`.
+
+- All counters are 64 bits wide: the driver accumulates the 32-bit hardware
+  counters. When the hardware is reset, the driver takes the decrease for a
+  wrap and adds 2^32. The plausibility check catches this in most counters, but
+  not if the old value was close to a wrap or the link is very fast.
+- `rx_discards` covers drops in the queue system. Frames without a destination
+  (`drop_local`) and policer drops (`rx_red_prio_*`) are intended behaviour and
+  not included, whereas the driver adds them to the standard `rx_dropped`.
+- The histogram metrics cover received frames only. `frames_1024_max_ratio`
+  includes `rx_frames_over_1526_octets`.
+- Not established by the driver source: whether `rx_octets` includes the FCS and
+  the octets of bad frames.
+- On switches with frame preemption, frames of the preemptible MAC are counted
+  separately and are not part of `ethtool -S`.
+
+## Profile sparx5
+
+For VSC7546, VSC7549, VSC7552, VSC7556 and VSC7558. Selected when the driver is
+`sparx5-switch` and the characteristic statistic names are present. Names and
+semantics were taken from
+`drivers/net/ethernet/microchip/sparx5/sparx5_ethtool.c`.
+
+- All extended counters are 64 bits wide, accumulated by the driver as above.
+- `ethtool -S` lacks the counters of good octets, unicast, broadcast, multicast
+  and frame sizes. The kernel offers them only through ethtool netlink, which
+  netstatsd does not use. Metrics therefore come from the standard counters,
+  which this driver feeds from the port hardware: `metrics_source` is
+  `standard`, `metrics_scope` is `port`. Broadcast, TX multicast and histogram
+  metrics are `null`.
+- The driver refreshes these standard counters once per second. At intervals of
+  about one second or less, rates fluctuate; use several seconds.
 
 `netstatsd --list-stats` shows the mapping in effect for each counter.

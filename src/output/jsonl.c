@@ -319,7 +319,7 @@ static void format_metrics(struct ns_buf *b, const struct ns_iface *ifc)
 {
 	const struct ns_group *g = ifc->present ? ifc->metrics_group : NULL;
 	bool extended = g == &ifc->extended;
-	const struct ns_profile *profile = extended ? g->schema.profile : NULL;
+	const struct ns_profile *profile = g ? ifc->extended.schema.profile : NULL;
 	const char *scope = "interface";
 	int i;
 
@@ -327,7 +327,7 @@ static void format_metrics(struct ns_buf *b, const struct ns_iface *ifc)
 	 * Generic counters of a hardware switch port may cover nothing but the
 	 * traffic exchanged with the host CPU.
 	 */
-	if (extended)
+	if (profile)
 		scope = "port";
 	else if (!strcmp(ifc->link.kind, "dsa"))
 		scope = "host_path";

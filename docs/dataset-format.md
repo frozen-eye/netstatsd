@@ -31,7 +31,7 @@ beyond 2^53.**
 | `deltas` | object | same keys as `counters` |
 | `delta_flags` | object | deltas that need attention |
 | `metrics_source` | string or null | `standard` or `extended` |
-| `metrics_profile` | string or null | hardware profile used |
+| `metrics_profile` | string or null | matching hardware profile; its metrics may still come from `standard` |
 | `metrics_scope` | string or null | what the metrics cover, see below |
 | `metrics` | object | derived metrics; always the same keys |
 | `valid` | boolean | true when `validity` is `ok` |

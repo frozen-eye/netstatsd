@@ -5,5 +5,7 @@
 #include "netstatsd/profile.h"
 
 extern const struct ns_profile ns_profile_mv88e6xxx;
+extern const struct ns_profile ns_profile_ocelot;
+extern const struct ns_profile ns_profile_sparx5;
 
 #endif

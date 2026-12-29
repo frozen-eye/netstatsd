@@ -417,6 +417,7 @@ static int refresh_schema(struct ns_collector *c, struct ns_iface *ifc)
 	err = ns_group_reserve(g);
 	if (err) {
 		g->schema.count = 0;
+		g->schema.profile = NULL;
 		return err;
 	}
 	ns_group_reset(g);
@@ -510,7 +511,8 @@ static void evaluate(struct ns_collector *c, struct ns_iface *ifc,
 	 * Do not fall back to the standard counters on a temporary failure,
 	 * they count something else.
 	 */
-	if (e->schema.count && e->schema.profile)
+	if (e->schema.count && e->schema.profile &&
+	    !e->schema.profile->standard_metrics)
 		ifc->metrics_group = e;
 	else if (c->cfg->rtnetlink)
 		ifc->metrics_group = s;

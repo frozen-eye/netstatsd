@@ -255,6 +255,46 @@ static void profile_matching(void)
 	ns_schema_free(&s);
 }
 
+static const char *profile_for(const char *driver, const char *const *names,
+			       uint32_t n)
+{
+	struct ns_schema s = { 0 };
+	const char *name;
+	uint32_t i;
+
+	CHECK(!ns_schema_reserve(&s, n));
+	for (i = 0; i < n; i++)
+		strcpy(s.names[i], names[i]);
+	ns_profile_apply(&s, driver);
+	name = s.profile ? s.profile->name : "none";
+	for (i = 0; s.profile && i < n; i++) {
+		CHECK(s.desc[i] != NULL);
+		CHECK_U64(s.desc[i]->width, 64);
+	}
+	ns_schema_free(&s);
+	return name;
+}
+
+static void switch_profiles(void)
+{
+	static const char *const ocelot[] = {
+		"rx_octets", "rx_crc_align_errs", "rx_frames_below_65_octets",
+		"drop_green_prio_7", "tx_yellow_prio_0",
+	};
+	static const char *const sparx5[] = {
+		"rx_in_bytes_cnt", "rx_port_policer_drop", "tx_local_drop",
+		"rx_port_drop_yellow_p7",
+	};
+
+	CHECK(!strcmp(profile_for("dsa", ocelot, 5), "ocelot"));
+	CHECK(!strcmp(profile_for("ocelot-switch", ocelot, 5), "ocelot"));
+	CHECK(!strcmp(profile_for("e1000e", ocelot, 5), "none"));
+	CHECK(!strcmp(profile_for("dsa", ocelot, 3), "none"));
+	CHECK(!strcmp(profile_for("sparx5-switch", sparx5, 4), "sparx5"));
+	CHECK(!strcmp(profile_for("sparx5-switch", ocelot, 5), "none"));
+	CHECK(!strcmp(profile_for("dsa", sparx5, 4), "none"));
+}
+
 int main(void)
 {
 	RUN(normal_increment);
@@ -271,5 +311,6 @@ int main(void)
 	RUN(group_reset_forgets);
 	RUN(schema_names_are_unique);
 	RUN(profile_matching);
+	RUN(switch_profiles);
 	return TEST_RESULT();
 }

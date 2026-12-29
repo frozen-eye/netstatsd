@@ -172,6 +172,9 @@ static const char *const switch_names[] = {
 	"rx_bytes", "in_good_octets", "in_fcs_error", "out_octets",
 	"hist_1024_max_bytes",
 };
+static const char *const sparx5_names[] = {
+	"rx_in_bytes_cnt", "rx_port_policer_drop", "tx_local_drop",
+};
 
 static struct ns_config cfg;
 static struct ns_collector col;
@@ -570,6 +573,38 @@ static void hardware_metrics_source(void)
 	ns_collector_free(&col);
 }
 
+/* The profile describes the port but its metrics come from standard counters. */
+static void standard_metrics_profile(void)
+{
+	struct ns_record_meta meta = { .boot_id = "b", .session_id = "s" };
+	struct ns_buf b = { 0 };
+	struct ns_iface *i;
+	struct fake_link *f;
+	char line[8192];
+
+	begin(NULL);
+	f = add_link("eth0", 2);
+	strcpy(f->link.driver, "sparx5-switch");
+	f->stat_names = sparx5_names;
+	f->n_stats = 3;
+	start();
+	cycle();
+	f->rx_bytes += 125000;
+	cycle();
+	i = get("eth0");
+	CHECK(i->extended.schema.profile != NULL);
+	CHECK(i->metrics_group == &i->standard);
+	CHECK(fabs(i->metrics.value[NS_M_RX_BYTES_PER_S] - 125000) < 100);
+	ns_jsonl_format(&b, &meta, i);
+	CHECK(!b.failed);
+	snprintf(line, sizeof(line), "%.*s", (int)b.len, b.data);
+	CHECK(strstr(line, "\"metrics_source\":\"standard\","
+		     "\"metrics_profile\":\"sparx5\","
+		     "\"metrics_scope\":\"port\"") != NULL);
+	ns_buf_free(&b);
+	ns_collector_free(&col);
+}
+
 int main(void)
 {
 	ns_log_init(NS_LOG_ERROR);
@@ -584,5 +619,6 @@ int main(void)
 	RUN(backend_failure_and_recovery);
 	RUN(no_extended_statistics);
 	RUN(hardware_metrics_source);
+	RUN(standard_metrics_profile);
 	return TEST_RESULT();
 }
